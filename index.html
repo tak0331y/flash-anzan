@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1桁フラッシュ暗算</title>
+    <!-- Tailwind CSS CDNを読み込み -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 使用するフォントを設定 */
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        /* ゲーム中の数字のフォントスタイル */
+        #currentNumber {
+            font-size: 8rem; /* 大きなフォントサイズ */
+            font-weight: 800;
+            color: #1f2937;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.1);
+            transition: opacity 0.1s;
+        }
+        /* ボタンの共通スタイル */
+        .primary-button {
+            padding: 0.75rem 2rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            transition: all 0.2s ease-in-out;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.06);
+        }
+        .primary-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 8px -1px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        /* range input のスタイリング（Tailwindのデフォルトを少し調整） */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ef4444; /* 赤 */
+            cursor: pointer;
+            box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.3);
+        }
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #ef4444;
+            cursor: pointer;
+            border: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-lg bg-white p-8 rounded-xl shadow-2xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-red-600 mb-2">🚀 1桁フラッシュ暗算</h1>
+            <p class="text-gray-600">表示される数字を合計してください。すべて1桁の数字です。</p>
+        </header>
+
+        <!-- 数字表示エリア -->
+        <div id="displayArea" class="relative bg-gray-100 h-48 flex items-center justify-center rounded-lg mb-8 overflow-hidden border-2 border-gray-300">
+            <span id="currentNumber" class="hidden">0</span>
+            <span id="instructionText" class="text-xl font-medium text-gray-500">「スタート」ボタンを押してください</span>
+        </div>
+
+        <!-- コントロールエリア -->
+        <div id="controlArea" class="space-y-6">
+
+            <!-- 設定エリア (選択可能に) -->
+            <div id="settingsArea" class="space-y-4 p-4 border border-gray-200 rounded-lg bg-gray-50">
+                
+                <!-- 出題数設定 -->
+                <div class="flex flex-col md:flex-row justify-between items-center space-y-2 md:space-y-0 md:space-x-4">
+                    <label for="problemCount" class="text-gray-700 font-medium">出題数 (問):</label>
+                    <select id="problemCount" class="p-2 border border-gray-300 rounded-md bg-white focus:ring-red-500 focus:border-red-500 w-full md:w-auto">
+                        <option value="5">5 問</option>
+                        <option value="8">8 問</option>
+                        <option value="10" selected>10 問 (標準)</option>
+                        <option value="15">15 問</option>
+                        <option value="20">20 問 (上級)</option>
+                    </select>
+                </div>
+                
+                <!-- 表示時間設定 (スライダー) -->
+                <div class="space-y-2">
+                    <label for="flashDuration" class="text-gray-700 font-medium flex justify-between items-center">
+                        表示時間 (秒): 
+                        <span id="durationValue" class="font-bold text-red-600">0.8</span>
+                    </label>
+                    <!-- min=300ms (0.3s) から max=1500ms (1.5s) まで、100ms (0.1s) 刻み -->
+                    <input type="range" id="flashDuration" min="300" max="1500" step="100" value="800" class="w-full h-2 bg-gray-300 rounded-lg appearance-none cursor-pointer">
+                </div>
+            </div>
+
+            <!-- スタートボタン -->
+            <div id="startButtonContainer" class="text-center">
+                <button id="startButton" class="primary-button bg-red-600 text-white hover:bg-red-700 w-full md:w-auto">
+                    ゲームスタート！
+                </button>
+            </div>
+
+            <!-- 入力エリア (初期非表示) -->
+            <div id="inputArea" class="hidden space-y-4 pt-4 border-t border-gray-200">
+                <p class="text-lg font-semibold text-gray-700 text-center">合計を入力してください</p>
+                <input type="number" id="answerInput" placeholder="合計値" class="w-full p-3 border-2 border-gray-300 rounded-lg text-2xl text-center focus:border-red-500 focus:ring-red-500 transition" min="0" required>
+                <button id="checkButton" class="primary-button bg-green-500 text-white hover:bg-green-600 w-full">
+                    答え合わせ
+                </button>
+            </div>
+            
+            <!-- リトライボタン (結果表示時に表示) -->
+            <div id="retryButtonContainer" class="text-center hidden pt-4 border-t border-gray-200">
+                <button id="retryButton" class="primary-button bg-blue-500 text-white hover:bg-blue-600 w-full md:w-auto">
+                    もう一度挑戦
+                </button>
+            </div>
+
+            <!-- 結果表示エリア -->
+            <div id="resultArea" class="text-center text-xl font-bold mt-4">
+                <!-- ここに結果メッセージが表示される -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM要素の取得
+        const displayArea = document.getElementById('displayArea');
+        const currentNumberSpan = document.getElementById('currentNumber');
+        const instructionText = document.getElementById('instructionText');
+        const startButton = document.getElementById('startButton');
+        const inputArea = document.getElementById('inputArea');
+        const answerInput = document.getElementById('answerInput');
+        const checkButton = document.getElementById('checkButton');
+        const resultArea = document.getElementById('resultArea');
+        const retryButton = document.getElementById('retryButton');
+        const settingsArea = document.getElementById('settingsArea');
+        
+        // 設定用DOM要素の取得
+        const problemCountSelect = document.getElementById('problemCount');
+        const flashDurationRange = document.getElementById('flashDuration');
+        const durationValueSpan = document.getElementById('durationValue');
+
+        // ゲームの状態変数
+        let numbers = []; // 出題された数字の配列
+        let totalSum = 0; // 正解の合計値
+        let currentStep = 0; // 現在の出題ステップ
+        
+        // ゲーム開始時に設定から取得する変数
+        let currentProblemCount = 0;
+        let currentFlashDuration = 0;
+
+        // ゲーム状態の初期化
+        function resetGame() {
+            numbers = [];
+            totalSum = 0;
+            currentStep = 0;
+            
+            // UIのリセット
+            resultArea.textContent = '';
+            answerInput.value = '';
+            answerInput.disabled = false;
+            checkButton.disabled = false;
+            
+            currentNumberSpan.textContent = '0';
+            currentNumberSpan.classList.add('hidden');
+            instructionText.classList.remove('hidden');
+            instructionText.textContent = '「スタート」ボタンを押してください';
+
+            startButton.classList.remove('hidden');
+            settingsArea.classList.remove('hidden');
+            inputArea.classList.add('hidden');
+            retryButton.classList.add('hidden');
+            startButton.textContent = 'ゲームスタート！';
+        }
+
+        // 次の数字を表示する関数
+        function showNextNumber() {
+            // 現在の設定値(currentProblemCount)を使用して継続するか判断
+            if (currentStep < currentProblemCount) {
+                // 1. 数字の生成と記録
+                // 1桁のランダムな数字 (1から9) を生成
+                const randomNumber = Math.floor(Math.random() * 9) + 1;
+                numbers.push(randomNumber);
+                totalSum += randomNumber;
+
+                // 2. 数字の表示
+                instructionText.classList.add('hidden');
+                currentNumberSpan.classList.remove('hidden');
+                currentNumberSpan.textContent = randomNumber;
+
+                // 3. 一定時間後に数字を消す
+                setTimeout(() => {
+                    currentNumberSpan.classList.add('hidden');
+                    
+                    // 4. 次のステップへ
+                    currentStep++;
+                    
+                    // 次の数字を再帰的に表示
+                    // 数字が表示されていない間のインターバル (0.2秒)
+                    setTimeout(showNextNumber, 200); 
+                }, currentFlashDuration); // 現在の設定値(currentFlashDuration)を使用
+
+            } else {
+                // すべての数字の表示が完了
+                endFlashPhase();
+            }
+        }
+        
+        // フラッシュ表示フェーズ終了後の処理
+        function endFlashPhase() {
+            instructionText.textContent = '計算終了！合計を入力してください。';
+            instructionText.classList.remove('hidden');
+            currentNumberSpan.classList.add('hidden');
+            
+            // 入力エリアを表示
+            inputArea.classList.remove('hidden');
+            answerInput.focus();
+        }
+
+        // ゲーム開始処理
+        function startGame() {
+            // ゲーム開始前に設定値を取得
+            currentProblemCount = parseInt(problemCountSelect.value, 10);
+            // range input の値はミリ秒なのでそのまま使用
+            currentFlashDuration = parseInt(flashDurationRange.value, 10); 
+            
+            // UIの切り替え
+            startButton.classList.add('hidden');
+            settingsArea.classList.add('hidden');
+            inputArea.classList.add('hidden');
+            resultArea.textContent = '';
+            
+            // ゲーム状態のリセット
+            resetGame();
+            
+            instructionText.textContent = '準備...';
+            
+            // 1秒間の準備期間後に出題開始
+            setTimeout(() => {
+                instructionText.textContent = 'スタート！';
+                // 0.5秒後に最初の数字を表示
+                setTimeout(showNextNumber, 500); 
+            }, 1000);
+        }
+
+        // 答え合わせ処理
+        function checkAnswer() {
+            const userAnswer = parseInt(answerInput.value, 10);
+            
+            if (isNaN(userAnswer) || answerInput.value === '') {
+                resultArea.textContent = '数字を入力してください！';
+                resultArea.className = 'text-center text-xl font-bold mt-4 text-yellow-600';
+                return;
+            }
+
+            answerInput.disabled = true;
+            checkButton.disabled = true;
+
+            const isCorrect = userAnswer === totalSum;
+
+            if (isCorrect) {
+                resultArea.textContent = `🎉 正解です！合計は ${totalSum} でした！`;
+                resultArea.className = 'text-center text-2xl font-extrabold mt-4 text-green-600';
+            } else {
+                resultArea.textContent = `😭 不正解... あなたの答え: ${userAnswer} / 正解: ${totalSum}`;
+                resultArea.className = 'text-center text-2xl font-extrabold mt-4 text-red-600';
+            }
+            
+            // リトライボタンを表示
+            retryButton.classList.remove('hidden');
+        }
+        
+        // 表示時間レンジの値を更新するリスナー
+        flashDurationRange.addEventListener('input', () => {
+            // ミリ秒を秒に変換して、小数点以下1桁まで表示
+            durationValueSpan.textContent = (flashDurationRange.value / 1000).toFixed(1);
+        });
+
+
+        // イベントリスナーの設定
+        startButton.addEventListener('click', startGame);
+        retryButton.addEventListener('click', resetGame);
+        checkButton.addEventListener('click', checkAnswer);
+        
+        // Enterキーで答え合わせ
+        answerInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !checkButton.disabled) {
+                checkAnswer();
+            }
+        });
+
+        // ページロード時の初期設定
+        window.onload = () => {
+            // 初期値の0.8秒をspanタグに表示
+            durationValueSpan.textContent = (flashDurationRange.value / 1000).toFixed(1);
+            resetGame();
+        };
+
+    </script>
+</body>
+</html>
